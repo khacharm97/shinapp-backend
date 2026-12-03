@@ -18,11 +18,16 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { firstValueFrom } from 'rxjs';
 import { R2StorageService } from '../../r2-storage.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { Role } from '@prisma/client';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { ToggleBlockUserDto, ToggleVerifyUserDto } from '../dto/toggle-user-status.dto';
 import { CreateUserDto } from '../dto/create-user.dto';
 
 @ApiExcludeController()
+// Every route here is admin-only.
+@Roles(Role.ADMIN)
 @Controller('admin/users')
 export class AdminUsersController {
   constructor(
@@ -31,7 +36,7 @@ export class AdminUsersController {
     private readonly r2StorageService: R2StorageService,
   ) {}
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Get()
   async getUsers() {
     const result = await firstValueFrom(
@@ -43,7 +48,7 @@ export class AdminUsersController {
     return result;
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Post()
   async createUser(@Body() data: CreateUserDto) {
     const result = await firstValueFrom(
@@ -55,7 +60,7 @@ export class AdminUsersController {
     return result;
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Get(':id')
   async getUserById(@Param('id') id: string) {
     const result = await firstValueFrom(
@@ -65,7 +70,7 @@ export class AdminUsersController {
     return result;
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Put(':id/block')
   async toggleBlockUser(
     @Param('id') id: string,
@@ -81,7 +86,7 @@ export class AdminUsersController {
     return result;
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Put(':id/verify')
   async toggleVerifyUser(
     @Param('id') id: string,
@@ -97,7 +102,7 @@ export class AdminUsersController {
     return result;
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Put(':id')
   async updateUser(@Param('id') id: string, @Body() data: any) {
     const result = await firstValueFrom(
@@ -109,7 +114,7 @@ export class AdminUsersController {
     return result;
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Post(':id/portfolios')
   @UseInterceptors(FilesInterceptor('images', 3))
   async createPortfolio(
@@ -142,7 +147,7 @@ export class AdminUsersController {
     return result;
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Delete(':id/portfolios/:portfolioId')
   async deletePortfolio(
     @Param('id') id: string,

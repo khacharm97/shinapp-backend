@@ -16,11 +16,16 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { Role } from '@prisma/client';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { UpdateAnnouncementDto } from '../dto/update-announcement.dto';
 import { R2StorageService } from '../../r2-storage.service';
 
 @ApiExcludeController()
+// Every route here is admin-only.
+@Roles(Role.ADMIN)
 @Controller('admin/announcements')
 export class AdminAnnouncementsController {
   constructor(
@@ -28,7 +33,7 @@ export class AdminAnnouncementsController {
     private readonly r2StorageService: R2StorageService,
   ) {}
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Get()
   async getAnnouncements() {
     const result = await firstValueFrom(
@@ -38,7 +43,7 @@ export class AdminAnnouncementsController {
     return result;
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Post()
   @UseInterceptors(FilesInterceptor('images', 3))
   async createAnnouncement(
@@ -63,7 +68,7 @@ export class AdminAnnouncementsController {
     return result;
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Put(':id')
   @UseInterceptors(FilesInterceptor('images', 3))
   async updateAnnouncement(
@@ -110,7 +115,7 @@ export class AdminAnnouncementsController {
     return result;
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Delete(':id')
   async deleteAnnouncement(@Param('id') id: string) {
     const result = await firstValueFrom(

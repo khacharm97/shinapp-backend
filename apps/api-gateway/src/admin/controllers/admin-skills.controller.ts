@@ -17,6 +17,9 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { Role } from '@prisma/client';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { CreateSkillDto } from '../dto/create-skill.dto';
 import { UpdateSkillDto } from '../dto/update-skill.dto';
@@ -34,6 +37,8 @@ const ALLOWED_ICON_MIME_TYPES = [
 ];
 
 @ApiExcludeController()
+// Every route here is admin-only.
+@Roles(Role.ADMIN)
 @Controller('admin/skills')
 export class AdminSkillsController {
   constructor(
@@ -43,7 +48,7 @@ export class AdminSkillsController {
 
   // Uploads a custom skill icon image and returns its public URL. The admin UI
   // stores that URL in the skill's `icon` field, same as a pasted custom URL.
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Post('icon')
   @UseInterceptors(
     FileInterceptor('file', {
@@ -99,7 +104,7 @@ export class AdminSkillsController {
   // Discards icons uploaded in the admin form but never saved to a skill.
   // Only files in the R2 `skills/` folder that no skill references are deleted,
   // so this is safe to call for the icon that did end up saved.
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Delete('icon')
   async discardSkillIcons(@Body() body: { urls?: string[] }) {
     const publicUrl = (process.env.R2_PUBLIC_URL || '').replace(/\/$/, '');
@@ -122,7 +127,7 @@ export class AdminSkillsController {
     return { deleted };
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Get()
   async getAllSkills() {
     const result = await firstValueFrom(
@@ -132,7 +137,7 @@ export class AdminSkillsController {
     return result;
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Post()
   async createSkill(@Body() data: CreateSkillDto) {
     const result = await firstValueFrom(
@@ -142,7 +147,7 @@ export class AdminSkillsController {
     return result;
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Put(':id')
   async updateSkill(@Param('id') id: string, @Body() payload: UpdateSkillDto) {
     const result = await firstValueFrom(
@@ -152,7 +157,7 @@ export class AdminSkillsController {
     return this.cleanupOrphanedIcon(result);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Delete(':id')
   async deleteSkill(@Param('id') id: string) {
     const result = await firstValueFrom(
