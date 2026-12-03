@@ -15,7 +15,7 @@ export class PublicAnnouncementsController {
 
   @UseGuards(OptionalJwtAuthGuard)
   @Get()
-  @ApiOperation({ summary: 'Get all published public announcements (description and company contacts only when logged in)' })
+  @ApiOperation({ summary: 'Get all published public announcements (description and company identity only when logged in)' })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   async getPublicAnnouncements(
@@ -34,13 +34,14 @@ export class PublicAnnouncementsController {
     );
     if (req.user || !Array.isArray(result?.items)) return result;
 
-    // Logged out: keep what the cards show, drop the details.
+    // Logged out: drop the details and everything that identifies the company
+    // (id, name, avatar, contacts, location). Only the verified badge stays.
     return {
       ...result,
-      items: result.items.map(({ description, company, ...rest }: any) => {
-        const { email, phone, ...publicCompany } = company || {};
-        return { ...rest, company: company ? publicCompany : company };
-      }),
+      items: result.items.map(({ description, company, ...rest }: any) => ({
+        ...rest,
+        company: company ? { verifiedAt: company.verifiedAt ?? null } : company,
+      })),
     };
   }
 

@@ -97,7 +97,7 @@ export class TechniquesService {
    * Average rating per technique, counting the same reviews as the technique
    * page: ones written about the owner on orders that booked the technique.
    */
-  private async getRatingMap(techniques: { id: string; ownerId: string }[]) {
+  async getRatingMap(techniques: { id: string; ownerId: string }[]) {
     const map = new Map<string, { rating: number; reviewsCount: number }>();
     if (techniques.length === 0) return map;
 

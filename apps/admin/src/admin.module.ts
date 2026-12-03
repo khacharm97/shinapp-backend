@@ -4,6 +4,7 @@ import { UsersModule } from './users/users.module';
 import { SkillsModule } from './skills/skills.module';
 import { AnnouncementsModule } from './announcements/announcements.module';
 import { ContactRequestsModule } from './contact-requests/contact-requests.module';
+import { TechniquesModule } from './techniques/techniques.module';
 
 @Module({
   imports: [
@@ -12,6 +13,7 @@ import { ContactRequestsModule } from './contact-requests/contact-requests.modul
     SkillsModule,
     AnnouncementsModule,
     ContactRequestsModule,
+    TechniquesModule,
   ],
 })
 export class AdminModule {}

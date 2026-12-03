@@ -14,41 +14,45 @@ enum Role {
 }
 
 model User {
-  id        String   @id @default(uuid())
-  name      String?
-  email     String?  @unique
-  phone     String?  @unique
-  googleId  String?  @unique
-  password  String?
-  roles     Role[]   @default([USER])
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  avatarUrl  String?
-  verifiedAt DateTime?
-  isBlocked  Boolean  @default(false)
+  id                    String    @id @default(uuid())
+  name                  String?
+  email                 String?   @unique
+  phone                 String?   @unique
+  googleId              String?   @unique
+  password              String?
+  roles                 Role[]    @default([USER])
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  avatarUrl             String?
+  verifiedAt            DateTime?
+  isBlocked             Boolean   @default(false)
   // A throwaway account created for a not-logged-in visitor who writes to
   // support chat. It has no credentials and its token only works for chat.
-  isGuest    Boolean  @default(false)
+  isGuest               Boolean   @default(false)
   // Opt-out for the "you have unread chat messages" email reminder.
-  emailOnUnreadMessages Boolean @default(true)
+  emailOnUnreadMessages Boolean   @default(true)
 
-  userInfo UserInfo?
-  portfolios Portfolio[]
-  ownedBrigades Brigade[] @relation("BrigadeOwner")
+  userInfo           UserInfo?
+  portfolios         Portfolio[]
+  ownedBrigades      Brigade[]       @relation("BrigadeOwner")
   brigadeMemberships BrigadeMember[] @relation("BrigadeMembership")
-  notifications Notification[] @relation("UserNotifications")
-  announcements Announcement[] @relation("CompanyAnnouncements")
+  notifications      Notification[]  @relation("UserNotifications")
+  announcements      Announcement[]  @relation("CompanyAnnouncements")
 
-  clientOrders Order[] @relation("ClientOrders")
-  masterOrders Order[] @relation("MasterOrders")
+  clientOrders     Order[]           @relation("ClientOrders")
+  masterOrders     Order[]           @relation("MasterOrders")
   orderAssignments OrderAssignment[] @relation("OrderAssignments")
-  busyPeriods  BusyPeriod[] @relation("MasterBusyPeriods")
-  techniques   Technique[] @relation("TechniqueOwner")
-  writtenReviews Review[] @relation("WrittenReviews")
-  receivedReviews Review[] @relation("ReceivedReviews")
+  busyPeriods      BusyPeriod[]      @relation("MasterBusyPeriods")
+  techniques       Technique[]       @relation("TechniqueOwner")
+  writtenReviews   Review[]          @relation("WrittenReviews")
+  receivedReviews  Review[]          @relation("ReceivedReviews")
 
   chatParticipations ConversationParticipant[]
-  sentMessages       Message[] @relation("MessageSender")
+  sentMessages       Message[]                 @relation("MessageSender")
+
+  favoriteMasters    FavoriteMaster[]    @relation("FavoriteMasterOwner")
+  favoritedBy        FavoriteMaster[]    @relation("FavoriteMasterTarget")
+  favoriteTechniques FavoriteTechnique[]
 
   @@unique([email, phone]) // Allows efficient querying for either
 }
@@ -115,17 +119,17 @@ model Skill {
 }
 
 model Portfolio {
-  id          String   @id @default(uuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   title       String
   description String?
   imageUrls   String[] @default([])
   order       Int      @default(0)
-  
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 enum InviteStatus {
@@ -135,28 +139,28 @@ enum InviteStatus {
 }
 
 model Brigade {
-  id          String   @id @default(uuid())
-  name        String
-  about       String?
-  ownerId     String
-  owner       User     @relation("BrigadeOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-  
-  members     BrigadeMember[]
-  orders      Order[]
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id      String  @id @default(uuid())
+  name    String
+  about   String?
+  ownerId String
+  owner   User    @relation("BrigadeOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  members   BrigadeMember[]
+  orders    Order[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
 }
 
 model BrigadeMember {
-  id          String   @id @default(uuid())
-  brigadeId   String
-  brigade     Brigade  @relation(fields: [brigadeId], references: [id], onDelete: Cascade)
-  userId      String
-  user        User     @relation("BrigadeMembership", fields: [userId], references: [id], onDelete: Cascade)
-  status      InviteStatus @default(PENDING)
-  
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id        String       @id @default(uuid())
+  brigadeId String
+  brigade   Brigade      @relation(fields: [brigadeId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User         @relation("BrigadeMembership", fields: [userId], references: [id], onDelete: Cascade)
+  status    InviteStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([brigadeId, userId])
 }
@@ -238,15 +242,15 @@ model Message {
 }
 
 model Notification {
-  id        String           @id @default(uuid())
-  userId    String
-  user      User             @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
-  type      NotificationType
-  title     String
-  message   String
-  isRead    Boolean          @default(false)
-  metadata  Json?
-  
+  id       String           @id @default(uuid())
+  userId   String
+  user     User             @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+  type     NotificationType
+  title    String
+  message  String
+  isRead   Boolean          @default(false)
+  metadata Json?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -259,22 +263,22 @@ enum AnnouncementStatus {
 }
 
 model Announcement {
-  id          String   @id @default(uuid())
+  id          String             @id @default(uuid())
   companyId   String
-  company     User     @relation("CompanyAnnouncements", fields: [companyId], references: [id], onDelete: Cascade)
+  company     User               @relation("CompanyAnnouncements", fields: [companyId], references: [id], onDelete: Cascade)
   sphere      String
   title       String
   description String
-  urgent      Boolean  @default(false)
+  urgent      Boolean            @default(false)
   status      AnnouncementStatus @default(PUBLISHED)
   startDate   DateTime
   endDate     DateTime
-  imageUrls   String[] @default([])
-  viewsCount  Int      @default(0)
+  imageUrls   String[]           @default([])
+  viewsCount  Int                @default(0)
   views       AnnouncementView[]
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 // One row per de-duplicated view. `viewerKey` is `user:<userId>` for a
@@ -294,7 +298,6 @@ model AnnouncementView {
   @@index([announcementId])
 }
 
-
 enum OrderStatus {
   PENDING
   ACCEPTED
@@ -305,38 +308,38 @@ enum OrderStatus {
 }
 
 model Order {
-  id              String      @id @default(uuid())
-  clientId        String
-  client          User        @relation("ClientOrders", fields: [clientId], references: [id], onDelete: Cascade)
-  masterId        String
-  master          User        @relation("MasterOrders", fields: [masterId], references: [id], onDelete: Cascade)
-  initiatorId     String
+  id          String @id @default(uuid())
+  clientId    String
+  client      User   @relation("ClientOrders", fields: [clientId], references: [id], onDelete: Cascade)
+  masterId    String
+  master      User   @relation("MasterOrders", fields: [masterId], references: [id], onDelete: Cascade)
+  initiatorId String
 
   // Set when this order was placed against a Brigade rather than an
   // individual master. `masterId` still holds the brigade owner's id - the
   // owner is who actually accepted the contract - and once accepted, the
   // owner staffs it by creating OrderAssignment rows for specific members.
-  brigadeId       String?
-  brigade         Brigade?    @relation(fields: [brigadeId], references: [id], onDelete: SetNull)
-  assignments     OrderAssignment[]
+  brigadeId   String?
+  brigade     Brigade?          @relation(fields: [brigadeId], references: [id], onDelete: SetNull)
+  assignments OrderAssignment[]
 
   // Set when this order is booking a specific Technique rather than a
   // general master contract. `masterId` still holds the technique owner's
   // id, so all existing master-order logic (accept/reject/notifications/
   // reviews) keeps working unchanged for technique bookings.
-  techniqueId     String?
-  technique       Technique?  @relation(fields: [techniqueId], references: [id], onDelete: SetNull)
+  techniqueId String?
+  technique   Technique? @relation(fields: [techniqueId], references: [id], onDelete: SetNull)
 
-  description     String
-  imageUrl        String?
-  startDate       DateTime
-  endDate         DateTime
-  paymentMethod   String
-  price           Float?
+  description   String
+  imageUrl      String?
+  startDate     DateTime
+  endDate       DateTime
+  paymentMethod String
+  price         Float?
 
-  address         String?
-  latitude        Float?
-  longitude       Float?
+  address   String?
+  latitude  Float?
+  longitude Float?
 
   status          OrderStatus @default(PENDING)
   privacyAccepted Boolean
@@ -346,10 +349,10 @@ model Order {
   // order only once instead of on every run.
   overdueNotifiedAt DateTime?
 
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  reviews         Review[]
+  reviews Review[]
 
   @@index([techniqueId])
   @@index([brigadeId])
@@ -395,9 +398,9 @@ enum TechniquePriceType {
 }
 
 model Technique {
-  id          String             @id @default(uuid())
-  ownerId     String
-  owner       User               @relation("TechniqueOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  id      String @id @default(uuid())
+  ownerId String
+  owner   User   @relation("TechniqueOwner", fields: [ownerId], references: [id], onDelete: Cascade)
 
   name        String
   description String?
@@ -405,12 +408,39 @@ model Technique {
   priceType   TechniquePriceType
   price       Float
 
-  createdAt   DateTime           @default(now())
-  updatedAt   DateTime           @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   orders      Order[]
+  favoritedBy FavoriteTechnique[]
 
   @@index([ownerId])
+}
+
+// A master a user saved to their favorites.
+model FavoriteMaster {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation("FavoriteMasterOwner", fields: [userId], references: [id], onDelete: Cascade)
+  masterId  String
+  master    User     @relation("FavoriteMasterTarget", fields: [masterId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, masterId])
+  @@index([masterId])
+}
+
+// A technique a user saved to their favorites.
+model FavoriteTechnique {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  techniqueId String
+  technique   Technique @relation(fields: [techniqueId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+
+  @@unique([userId, techniqueId])
+  @@index([techniqueId])
 }
 
 model Review {
@@ -430,4 +460,3 @@ model Review {
 
   @@unique([orderId, authorId])
 }
-

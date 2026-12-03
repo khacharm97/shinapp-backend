@@ -11,6 +11,7 @@ import { AdminUsersController } from './admin/controllers/admin-users.controller
 import { AdminSkillsController } from './admin/controllers/admin-skills.controller';
 import { AdminAnnouncementsController } from './admin/controllers/admin-announcements.controller';
 import { AdminContactRequestsController } from './admin/controllers/admin-contact-requests.controller';
+import { AdminTechniquesController } from './admin/controllers/admin-techniques.controller';
 import { ContactRequestsController } from './contact-requests.controller';
 import { NotificationsGateway } from './notifications.gateway';
 import { ChatGateway } from './chat.gateway';
@@ -22,6 +23,7 @@ import { ReviewsController } from './reviews.controller';
 import { ChatController } from './chat.controller';
 import { ChatGuestController } from './chat-guest.controller';
 import { TechniquesController } from './techniques.controller';
+import { FavoritesController } from './favorites.controller';
 
 @Module({
   imports: [
@@ -80,6 +82,7 @@ import { TechniquesController } from './techniques.controller';
     AdminSkillsController,
     AdminAnnouncementsController,
     AdminContactRequestsController,
+    AdminTechniquesController,
     ContactRequestsController,
     ClientAnnouncementsController,
     PublicAnnouncementsController,
@@ -88,6 +91,7 @@ import { TechniquesController } from './techniques.controller';
     ChatController,
     ChatGuestController,
     TechniquesController,
+    FavoritesController,
   ],
   providers: [
     ApiGatewayService,
