@@ -150,6 +150,14 @@ export class UsersService {
       );
     }
 
+    if (userInfoData.additionalLocations !== undefined) {
+      userInfoData.additionalLocations = this.normalizeAdditionalLocations(
+        userInfoData.additionalLocations,
+        userInfoData.regionId,
+        userInfoData.cityId,
+      );
+    }
+
     // Update User core fields if provided
     if (name !== undefined || phone !== undefined || email !== undefined) {
       await this.prisma.user.update({
@@ -174,6 +182,33 @@ export class UsersService {
 
     await this.checkVerificationStatus(userId);
     return this.getUserProfile(userId);
+  }
+
+  /**
+   * Keeps only well-formed { regionId, cityId? } entries and drops repeats
+   * and any copy of the main location. There is no limit on how many.
+   */
+  private normalizeAdditionalLocations(
+    raw: unknown,
+    mainRegionId?: string | null,
+    mainCityId?: string | null,
+  ): { regionId: string; cityId?: string }[] {
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set<string>();
+    if (mainRegionId) seen.add(`${mainRegionId}|${mainCityId || ''}`);
+
+    const result: { regionId: string; cityId?: string }[] = [];
+    for (const item of raw) {
+      const regionId =
+        typeof item?.regionId === 'string' ? item.regionId.trim() : '';
+      const cityId = typeof item?.cityId === 'string' ? item.cityId.trim() : '';
+      if (!regionId) continue;
+      const key = `${regionId}|${cityId}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push(cityId ? { regionId, cityId } : { regionId });
+    }
+    return result;
   }
 
   async updateAvatar(userId: string, avatarUrl: string) {

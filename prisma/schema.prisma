@@ -62,9 +62,13 @@ model UserInfo {
   userId String @unique
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  regionId String?
-  cityId   String?
-  skills   String[] @default([])
+  // Main location. A master who also works elsewhere lists the other places
+  // in additionalLocations: [{ regionId, cityId? }]. Search by region/city
+  // matches either.
+  regionId            String?
+  cityId              String?
+  additionalLocations Json     @default("[]")
+  skills              String[] @default([])
 
   largeScale   Boolean @default(false)
   urgentOrders Boolean @default(false)

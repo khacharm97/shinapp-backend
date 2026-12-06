@@ -205,10 +205,24 @@ export class MastersService {
     };
 
     const AND: any[] = [];
-    if (filters?.regionId)
-      AND.push({ userInfo: { is: { regionId: filters.regionId } } });
-    if (filters?.cityId)
-      AND.push({ userInfo: { is: { cityId: filters.cityId } } });
+    if (filters?.regionId || filters?.cityId) {
+      // Match the main location or any additional one. Region and city must
+      // match within the same entry. jsonb @> accepts a partial object, so
+      // [{ regionId }] also matches entries that have a cityId.
+      const place: { regionId?: string; cityId?: string } = {};
+      if (filters.regionId) place.regionId = filters.regionId;
+      if (filters.cityId) place.cityId = filters.cityId;
+      AND.push({
+        OR: [
+          { userInfo: { is: place } },
+          {
+            userInfo: {
+              is: { additionalLocations: { array_contains: [place] } },
+            },
+          },
+        ],
+      });
+    }
     if (filters?.topRated)
       AND.push({ id: { in: await this.getTopRatedIds() } });
     if (filters?.skills?.length)
@@ -389,6 +403,7 @@ export class MastersService {
           select: {
             regionId: true,
             cityId: true,
+            additionalLocations: true,
             skills: true,
             largeScale: true,
             urgentOrders: true,
