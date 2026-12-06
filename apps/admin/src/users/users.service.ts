@@ -3,6 +3,32 @@ import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
 import { Role } from '@prisma/client';
 
+/**
+ * Keeps only well-formed { regionId, cityId? } entries and drops repeats and
+ * any copy of the main location. No limit on how many. Same rule as
+ * normalizeAdditionalLocations in apps/auth/src/users/users.service.ts.
+ */
+function normalizeAdditionalLocations(
+  raw: unknown,
+  mainRegionId?: string | null,
+  mainCityId?: string | null,
+): { regionId: string; cityId?: string }[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  if (mainRegionId) seen.add(`${mainRegionId}|${mainCityId || ''}`);
+  const result: { regionId: string; cityId?: string }[] = [];
+  for (const item of raw) {
+    const regionId = typeof item?.regionId === 'string' ? item.regionId.trim() : '';
+    const cityId = typeof item?.cityId === 'string' ? item.cityId.trim() : '';
+    if (!regionId) continue;
+    const key = `${regionId}|${cityId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(cityId ? { regionId, cityId } : { regionId });
+  }
+  return result;
+}
+
 @Injectable()
 export class UsersService {
   constructor(private prisma: PrismaService) {}
@@ -88,6 +114,10 @@ export class UsersService {
         website: data.website || null,
         regionId: data.regionId || null,
         cityId: data.cityId || null,
+        // Only masters have extra locations.
+        additionalLocations: roles.includes(Role.MASTER)
+          ? normalizeAdditionalLocations(data.additionalLocations, data.regionId, data.cityId)
+          : [],
         largeScale: data.largeScale || false,
         urgentOrders: data.urgentOrders || false,
         onlinePay: data.onlinePay || false,
@@ -166,6 +196,10 @@ export class UsersService {
         website: data.website || null,
         regionId: data.regionId || null,
         cityId: data.cityId || null,
+        // Only masters have extra locations.
+        additionalLocations: roles.includes(Role.MASTER)
+          ? normalizeAdditionalLocations(data.additionalLocations, data.regionId, data.cityId)
+          : [],
         largeScale: data.largeScale || false,
         urgentOrders: data.urgentOrders || false,
         onlinePay: data.onlinePay || false,

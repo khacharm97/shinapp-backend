@@ -57,6 +57,11 @@ export class CreateUserDto {
   @IsOptional()
   cityId?: string;
 
+  /** Masters only: other places they work, [{ regionId, cityId? }]. */
+  @IsArray()
+  @IsOptional()
+  additionalLocations?: { regionId: string; cityId?: string }[];
+
   @IsBoolean()
   @IsOptional()
   largeScale?: boolean;

@@ -43,7 +43,12 @@ export class FavoritesService {
               avatarUrl: true,
               verifiedAt: true,
               userInfo: {
-                select: { skills: true, regionId: true, cityId: true },
+                select: {
+                  skills: true,
+                  regionId: true,
+                  cityId: true,
+                  additionalLocations: true,
+                },
               },
             },
           },
