@@ -1,6 +1,6 @@
 import { Controller } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
-import { MastersService } from './masters.service';
+import { MastersService, type BrigadeSearchFilters } from './masters.service';
 
 interface MasterListPayload {
   page?: number;
@@ -56,6 +56,24 @@ export class MastersController {
       priceUnit: data.priceUnit,
       minPrice: data.minPrice,
       maxPrice: data.maxPrice,
+    });
+  }
+
+  @MessagePattern({ cmd: 'search-brigades' })
+  searchBrigades(
+    @Payload()
+    data: BrigadeSearchFilters & { page?: number; limit?: number },
+  ) {
+    return this.mastersService.searchBrigades(data.page, data.limit, {
+      search: data.search,
+      regionId: data.regionId,
+      cityId: data.cityId,
+      topRated: data.topRated,
+      availableNow: data.availableNow,
+      sortBy: data.sortBy,
+      skills: data.skills,
+      minRating: data.minRating,
+      maxRating: data.maxRating,
     });
   }
 

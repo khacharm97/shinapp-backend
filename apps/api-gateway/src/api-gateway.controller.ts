@@ -254,6 +254,45 @@ export class ApiGatewayController {
     return result;
   }
 
+  @Get('search/brigades')
+  @ApiOperation({ summary: 'Search brigades' })
+  async searchBrigades(
+    @Query('page') page: string = '1',
+    @Query('limit') limit: string = '10',
+    @Query('search') search?: string,
+    @Query('regionId') regionId?: string,
+    @Query('cityId') cityId?: string,
+    @Query('topRated') topRated?: string,
+    @Query('availableNow') availableNow?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('skills') skills?: string,
+    @Query('minRating') minRating?: string,
+    @Query('maxRating') maxRating?: string,
+  ) {
+    const range = parseRangeFilters({ skills, minRating, maxRating });
+    return firstValueFrom(
+      this.mastersService.send(
+        { cmd: 'search-brigades' },
+        {
+          page: parseInt(page, 10) || 1,
+          limit: Math.min(parseInt(limit, 10) || 10, 50),
+          search,
+          regionId,
+          cityId,
+          topRated: topRated === 'true',
+          availableNow: availableNow === 'true',
+          sortBy:
+            sortBy === 'rating' || sortBy === 'members' || sortBy === 'jobs'
+              ? sortBy
+              : undefined,
+          skills: range.skills,
+          minRating: range.minRating,
+          maxRating: range.maxRating,
+        },
+      ),
+    );
+  }
+
   /** Stamps `isOnline` onto each master based on whether they have a live socket connected. */
   private async attachOnlineStatus(items: any[]): Promise<any[]> {
     const onlineIds = await this.notificationsGateway.getOnlineUserIds(

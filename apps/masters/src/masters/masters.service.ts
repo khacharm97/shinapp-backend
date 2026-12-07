@@ -18,6 +18,18 @@ interface MasterListFilters {
   maxPrice?: number;
 }
 
+export interface BrigadeSearchFilters {
+  search?: string;
+  regionId?: string;
+  cityId?: string;
+  topRated?: boolean;
+  availableNow?: boolean;
+  sortBy?: 'rating' | 'members' | 'jobs';
+  skills?: string[];
+  minRating?: number;
+  maxRating?: number;
+}
+
 interface MasterRating {
   rating: number;
   reviewsCount: number;
@@ -371,6 +383,236 @@ export class MastersService {
 
     return {
       masters: mastersData,
+    };
+  }
+
+  /**
+   * Public brigade search. A brigade is its owner plus its accepted members
+   * (its "crew"); location, skill and availability filters match when any crew
+   * member matches. Rating uses the same reviews as the brigade page
+   * (ReviewsService.getReviewsForBrigade): reviews the crew received as the
+   * contractor. Brigades are few, so stats are computed in memory and the
+   * result is sorted and paged here.
+   */
+  async searchBrigades(
+    page: number = 1,
+    limit: number = 10,
+    filters?: BrigadeSearchFilters,
+  ) {
+    const skip = (page - 1) * limit;
+    const crewUser = { isBlocked: false, roles: { has: 'MASTER' as const } };
+
+    // Conditions that a single crew member (owner or accepted member) must meet.
+    const memberConds: any[] = [];
+    if (filters?.regionId || filters?.cityId) {
+      const place: { regionId?: string; cityId?: string } = {};
+      if (filters.regionId) place.regionId = filters.regionId;
+      if (filters.cityId) place.cityId = filters.cityId;
+      memberConds.push({
+        OR: [
+          { userInfo: { is: place } },
+          {
+            userInfo: {
+              is: { additionalLocations: { array_contains: [place] } },
+            },
+          },
+        ],
+      });
+    }
+    if (filters?.skills?.length)
+      memberConds.push({
+        userInfo: { is: { skills: { hasSome: filters.skills } } },
+      });
+
+    const AND: any[] = [];
+    const crewMatches = (cond: any) => ({
+      OR: [
+        { owner: cond },
+        { members: { some: { status: 'ACCEPTED', user: cond } } },
+      ],
+    });
+    for (const cond of memberConds) AND.push(crewMatches(cond));
+
+    if (filters?.search) {
+      const searchStr = filters.search;
+      const matchingSkills = await this.prisma.skill.findMany({
+        where: {
+          approved: true,
+          OR: [
+            { nameAm: { contains: searchStr, mode: 'insensitive' } },
+            { nameRu: { contains: searchStr, mode: 'insensitive' } },
+            { nameEn: { contains: searchStr, mode: 'insensitive' } },
+            { nameFa: { contains: searchStr, mode: 'insensitive' } },
+            { key: { contains: searchStr, mode: 'insensitive' } },
+          ],
+        },
+        select: { key: true },
+      });
+      const skillKeys = matchingSkills.map((s) => s.key);
+      const OR: any[] = [
+        { name: { contains: searchStr, mode: 'insensitive' } },
+        { owner: { name: { contains: searchStr, mode: 'insensitive' } } },
+      ];
+      if (skillKeys.length > 0)
+        OR.push(
+          crewMatches({ userInfo: { is: { skills: { hasSome: skillKeys } } } }),
+        );
+      AND.push({ OR });
+    }
+
+    const brigades = await this.prisma.brigade.findMany({
+      where: { owner: crewUser, ...(AND.length ? { AND } : {}) },
+      select: {
+        id: true,
+        name: true,
+        about: true,
+        createdAt: true,
+        owner: {
+          select: { id: true, name: true, avatarUrl: true, userInfo: true },
+        },
+        members: {
+          where: { status: 'ACCEPTED', user: crewUser },
+          orderBy: { createdAt: 'asc' },
+          select: {
+            user: {
+              select: { id: true, name: true, avatarUrl: true, userInfo: true },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const crewOf = (b: (typeof brigades)[number]) => [
+      b.owner,
+      ...b.members.map((m) => m.user),
+    ];
+    const allCrewIds = [...new Set(brigades.flatMap((b) => crewOf(b).map((u) => u.id)))];
+
+    const [busy, reviews, completed] = await Promise.all([
+      this.getBusyToday(allCrewIds),
+      allCrewIds.length
+        ? this.prisma.review.findMany({
+            where: { targetId: { in: allCrewIds } },
+            select: { targetId: true, rating: true, order: { select: { masterId: true } } },
+          })
+        : Promise.resolve([]),
+      brigades.length
+        ? this.prisma.order.groupBy({
+            by: ['brigadeId'],
+            where: {
+              brigadeId: { in: brigades.map((b) => b.id) },
+              status: 'COMPLETED',
+            },
+            _count: { _all: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    // Ratings each crew member got as the contractor.
+    const ratingsByUser = new Map<string, number[]>();
+    for (const r of reviews) {
+      if (r.order.masterId !== r.targetId) continue;
+      const list = ratingsByUser.get(r.targetId) ?? [];
+      list.push(r.rating);
+      ratingsByUser.set(r.targetId, list);
+    }
+    const jobsByBrigade = new Map(
+      completed.map((c: any): [string, number] => [c.brigadeId, c._count._all]),
+    );
+
+    let results = brigades.map((b) => {
+      const crew = crewOf(b);
+      const ratings = crew.flatMap((u) => ratingsByUser.get(u.id) ?? []);
+      const reviewsCount = ratings.length;
+      const rating = reviewsCount
+        ? ratings.reduce((s, r) => s + r, 0) / reviewsCount
+        : 0;
+
+      const skills = [...new Set(crew.flatMap((u) => u.userInfo?.skills ?? []))];
+
+      // Every place any crew member works, de-duplicated.
+      const seen = new Set<string>();
+      const locations: { regionId: string; cityId?: string | null }[] = [];
+      for (const u of crew) {
+        const info: any = u.userInfo;
+        if (!info) continue;
+        const extras = Array.isArray(info.additionalLocations)
+          ? info.additionalLocations
+          : [];
+        for (const p of [info, ...extras]) {
+          if (!p?.regionId) continue;
+          const key = `${p.regionId}|${p.cityId ?? ''}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          locations.push({ regionId: p.regionId, cityId: p.cityId ?? null });
+        }
+      }
+
+      const availableCount = crew.filter(
+        (u) =>
+          this.resolveAvailability(u.id, busy, u.userInfo?.multipleJobs) !==
+          'BUSY',
+      ).length;
+
+      const pick = (u: (typeof crew)[number]) => ({
+        id: u.id,
+        name: u.name,
+        avatarUrl: u.avatarUrl,
+      });
+
+      return {
+        id: b.id,
+        name: b.name,
+        about: b.about,
+        createdAt: b.createdAt,
+        owner: pick(b.owner),
+        members: b.members.map((m) => pick(m.user)),
+        membersCount: crew.length,
+        skills,
+        locations,
+        rating,
+        reviewsCount,
+        completedJobs: jobsByBrigade.get(b.id) ?? 0,
+        availableCount,
+      };
+    });
+
+    if (filters?.availableNow)
+      results = results.filter((r) => r.availableCount > 0);
+    if (filters?.topRated)
+      results = results.filter(
+        (r) =>
+          r.reviewsCount >= TOP_RATED_MIN_REVIEWS &&
+          r.rating >= TOP_RATED_MIN_RATING,
+      );
+    const lo = filters?.minRating ?? 0;
+    const hi = filters?.maxRating ?? 5;
+    if (lo > 0 || hi < 5)
+      results = results.filter((r) => r.rating >= lo && r.rating <= hi);
+
+    const byRating = (a: (typeof results)[number], b: (typeof results)[number]) =>
+      b.rating - a.rating || b.reviewsCount - a.reviewsCount;
+    switch (filters?.sortBy) {
+      case 'rating':
+        results.sort(byRating);
+        break;
+      case 'members':
+        results.sort((a, b) => b.membersCount - a.membersCount || byRating(a, b));
+        break;
+      case 'jobs':
+        results.sort((a, b) => b.completedJobs - a.completedJobs || byRating(a, b));
+        break;
+      // default: newest first, from the query
+    }
+
+    const total = results.length;
+    return {
+      items: results.slice(skip, skip + limit),
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
     };
   }
 
