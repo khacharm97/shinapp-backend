@@ -6,6 +6,7 @@ import {
   Get,
   Delete,
   UseGuards,
+  UseFilters,
   Request,
   Inject,
   Param,
@@ -30,6 +31,7 @@ import { Role } from '@prisma/client';
 import { ApiExcludeEndpoint, ApiOperation, ApiQuery, ApiBody } from '@nestjs/swagger';
 
 import { GoogleAuthGuard } from './common/guards/google-auth.guard';
+import { GoogleCallbackFilter } from './common/filters/google-callback.filter';
 import { NotificationsGateway } from './notifications.gateway';
 
 import { R2StorageService } from './r2-storage.service';
@@ -56,6 +58,7 @@ export class ApiGatewayController {
 
   @Get('google/callback')
   @UseGuards(GoogleAuthGuard)
+  @UseFilters(GoogleCallbackFilter)
   @ApiOperation({ summary: 'Google OAuth callback' })
   async googleAuthRedirect(@Request() req, @Res() res) {
     // googleUser comes from the GoogleStrategy validate method
