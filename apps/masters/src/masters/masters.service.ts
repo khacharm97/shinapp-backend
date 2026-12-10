@@ -466,6 +466,7 @@ export class MastersService {
         id: true,
         name: true,
         about: true,
+        imageUrl: true,
         createdAt: true,
         owner: {
           select: { id: true, name: true, avatarUrl: true, userInfo: true },
@@ -565,6 +566,7 @@ export class MastersService {
         id: b.id,
         name: b.name,
         about: b.about,
+        imageUrl: b.imageUrl,
         createdAt: b.createdAt,
         owner: pick(b.owner),
         members: b.members.map((m) => pick(m.user)),

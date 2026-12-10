@@ -47,6 +47,13 @@ export class BrigadesController {
     return this.brigadesService.deleteBrigade(data);
   }
 
+  @MessagePattern({ cmd: 'update-brigade-image' })
+  updateBrigadeImage(
+    @Payload() data: { ownerId: string; brigadeId: string; imageUrl: string | null },
+  ) {
+    return this.brigadesService.updateBrigadeImage(data);
+  }
+
   @MessagePattern({ cmd: 'update-brigade' })
   updateBrigade(
     @Payload()

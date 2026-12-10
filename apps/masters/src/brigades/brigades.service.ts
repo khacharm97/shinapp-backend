@@ -238,7 +238,36 @@ export class BrigadesService {
       where: { id: brigadeId },
     });
 
-    return { success: true };
+    // The gateway removes the stored picture once the brigade is gone.
+    return { success: true, imageUrl: brigade.imageUrl };
+  }
+
+  /**
+   * Sets (or, with null, clears) the brigade's picture. Only the owner may.
+   * Returns the previous URL so the gateway can delete the old file.
+   */
+  async updateBrigadeImage(data: {
+    ownerId: string;
+    brigadeId: string;
+    imageUrl: string | null;
+  }) {
+    const { ownerId, brigadeId, imageUrl } = data;
+
+    const brigade = await this.prisma.brigade.findFirst({
+      where: { id: brigadeId, ownerId },
+      select: { id: true, imageUrl: true },
+    });
+
+    if (!brigade) {
+      return { error: 'Brigade not found or unauthorized' };
+    }
+
+    await this.prisma.brigade.update({
+      where: { id: brigadeId },
+      data: { imageUrl },
+    });
+
+    return { success: true, imageUrl, previousImageUrl: brigade.imageUrl };
   }
 
   async updateBrigade(data: {

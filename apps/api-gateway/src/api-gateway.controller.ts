@@ -36,6 +36,24 @@ import { NotificationsGateway } from './notifications.gateway';
 
 import { R2StorageService } from './r2-storage.service';
 import { toHttpException } from './common/utils/rpc-error.util';
+import sharp from 'sharp';
+
+const MAX_BRIGADE_IMAGE_SIZE = 5 * 1024 * 1024; // 5 MB
+const BRIGADE_IMAGE_MAX_DIMENSION = 1600; // px; used as a page banner
+const BRIGADE_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+// Fits the picture within 1600x1600 (never enlarging) and applies the EXIF
+// rotation, so phone photos aren't stored sideways or at full camera size.
+async function shrinkBrigadeImage(file: Express.Multer.File): Promise<Express.Multer.File> {
+  const buffer = await sharp(file.buffer)
+    .rotate()
+    .resize(BRIGADE_IMAGE_MAX_DIMENSION, BRIGADE_IMAGE_MAX_DIMENSION, {
+      fit: 'inside',
+      withoutEnlargement: true,
+    })
+    .toBuffer();
+  return { ...file, buffer, size: buffer.length };
+}
 
 @Controller('auth')
 export class ApiGatewayController {
@@ -475,7 +493,73 @@ export class ApiGatewayController {
     if (result && result.error) {
       throw new BadRequestException(result.error);
     }
-    return result;
+    if (result?.imageUrl) {
+      await this.r2StorageService.deleteFile(result.imageUrl);
+    }
+    return { success: true };
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.MASTER)
+  @Post('profile/brigade/:id/image')
+  @ApiOperation({ summary: "Upload or replace a brigade's picture (owner only)" })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_BRIGADE_IMAGE_SIZE },
+      fileFilter: (_req, file, cb) => {
+        if (!BRIGADE_IMAGE_MIME_TYPES.includes(file.mimetype)) {
+          return cb(new BadRequestException('Unsupported image type'), false);
+        }
+        cb(null, true);
+      },
+    }),
+  )
+  async uploadBrigadeImage(
+    @Request() req,
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (!file) throw new BadRequestException('No file uploaded');
+
+    const imageUrl = await this.r2StorageService.uploadFile(
+      await shrinkBrigadeImage(file),
+      'brigades',
+    );
+    const result = await firstValueFrom(
+      this.mastersService.send(
+        { cmd: 'update-brigade-image' },
+        { ownerId: req.user.id, brigadeId: id, imageUrl },
+      ),
+    );
+    if (result?.error) {
+      // Not the owner, or no such brigade: don't leave the upload behind.
+      await this.r2StorageService.deleteFile(imageUrl);
+      throw new BadRequestException(result.error);
+    }
+    if (result.previousImageUrl) {
+      await this.r2StorageService.deleteFile(result.previousImageUrl);
+    }
+    return { imageUrl };
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.MASTER)
+  @Delete('profile/brigade/:id/image')
+  @ApiOperation({ summary: "Remove a brigade's picture (owner only)" })
+  async deleteBrigadeImage(@Request() req, @Param('id') id: string) {
+    const result = await firstValueFrom(
+      this.mastersService.send(
+        { cmd: 'update-brigade-image' },
+        { ownerId: req.user.id, brigadeId: id, imageUrl: null },
+      ),
+    );
+    if (result?.error) {
+      throw new BadRequestException(result.error);
+    }
+    if (result.previousImageUrl) {
+      await this.r2StorageService.deleteFile(result.previousImageUrl);
+    }
+    return { imageUrl: null };
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
